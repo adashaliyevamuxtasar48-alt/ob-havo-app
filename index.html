@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <title>Ob-havo ilovasi</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon-192.png">
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('service-worker.js')
+        .then(() => console.log('Service Worker ro‘yxatdan o‘tdi'));
+    }
+  </script>
+</head>
+<body>
+  <h1>🌦️ Ob-havo ma'lumotlari</h1>
+  <input type="text" id="cityInput" placeholder="Shahar nomini kiriting">
+  <button onclick="getWeather()">Izlash</button>
+  <div id="loader" style="display:none;">⏳ Yuklanmoqda...</div>
+  <div id="weatherResult"></div>
+  <div id="forecastResult"></div>
+
+  <script>
+    const apiKey = 'YOUR_API_KEY'; // ← Bu yerga o'z API kalitingizni yozing
+
+    async function getWeather() {
+      const city = document.getElementById('cityInput').value.trim();
+      const weatherDiv = document.getElementById('weatherResult');
+      const forecastDiv = document.getElementById('forecastResult');
+      const loader = document.getElementById('loader');
+
+      weatherDiv.innerHTML = '';
+      forecastDiv.innerHTML = '';
+      if (!city) {
+        weatherDiv.innerHTML = '<p>Iltimos, shahar nomini kiriting.</p>';
+        return;
+      }
+
+      loader.style.display = 'block';
+
+      try {
+        const weatherUrl = `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${apiKey}&units=metric&lang=uz`;
+        const forecastUrl = `https://api.openweathermap.org/data/2.5/forecast?q=${city}&appid=${apiKey}&units=metric&lang=uz`;
+
+        const [weatherRes, forecastRes] = await Promise.all([
+          fetch(weatherUrl),
+          fetch(forecastUrl)
+        ]);
+
+        const weatherData = await weatherRes.json();
+        const forecastData = await forecastRes.json();
+
+        loader.style.display = 'none';
+
+        if (weatherData.cod !== 200) {
+          weatherDiv.innerHTML = `<p>Shahar topilmadi 😕</p>`;
+          return;
+        }
+
+        const icon = weatherData.weather[0].icon;
+        const condition = weatherData.weather[0].main.toLowerCase();
+        const localTime = new Date().toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit' });
+
+        weatherDiv.innerHTML = `
+          <h2>${weatherData.name}, ${weatherData.sys.country}</h2>
+          <img src="https://openweathermap.org/img/wn/${icon}@2x.png" alt="icon">
+          <p><strong>Harorat:</strong> ${Math.round(weatherData.main.temp)}°C</p>
+          <p><strong>Namlik:</strong> ${weatherData.main.humidity}%</p>
+          <p><strong>Shamol:</strong> ${weatherData.wind.speed} m/s</p>
+          <p><strong>Holat:</strong> ${weatherData.weather[0].description}</p>
+          <p><em>Mahalliy vaqt: ${localTime}</em></p>
+        `;
+
+        const dailyForecast = forecastData.list.filter((item, index) => index % 8 === 0);
+        dailyForecast.forEach(day => {
+          const date = new Date(day.dt_txt);
+          const dayName = date.toLocaleDateString('uz-UZ', { weekday: 'short' });
+          const icon = day.weather[0].icon;
+          forecastDiv.innerHTML += `
+            <div style="display:inline-block; margin:10px; padding:10px; background:#f0f8ff; border-radius:8px;">
+              <strong>${dayName}</strong><br>
+              <img src="https://openweathermap.org/img/wn/${icon}.png" alt="icon"><br>
+              ${Math.round(day.main.temp)}°C
+            </div>
+          `;
+        });
+
+      } catch (error) {
+        loader.style.display = 'none';
+        weatherDiv.innerHTML = `<p>Xatolik yuz berdi: ${error.message}</p>`;
+      }
+    }
+  </script>
+</body>
+</html>

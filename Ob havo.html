@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <title>Ob-havo ilovasi</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="manifest" href="manifest.json">
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      text-align: center;
+      padding: 40px;
+      transition: background 0.5s ease;
+    }
+    input, button {
+      padding: 10px;
+      font-size: 16px;
+      margin: 10px;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+    }
+    button {
+      background-color: #007BFF;
+      color: white;
+      cursor: pointer;
+    }
+    button:hover {
+      background-color: #0056b3;
+    }
+    #weatherResult {
+      margin-top: 30px;
+      padding: 20px;
+      background: white;
+      border-radius: 10px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.1);
+      display: inline-block;
+      min-width: 300px;
+    }
+    .loader {
+      border: 4px solid #f3f3f3;
+      border-top: 4px solid #007BFF;
+      border-radius: 50%;
+      width: 30px;
+      height: 30px;
+      animation: spin 1s linear infinite;
+      margin: 20px auto;
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    .forecast {
+      margin-top: 20px;
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .day-box {
+      background: #f0f8ff;
+      padding: 10px;
+      border-radius: 8px;
+      width: 100px;
+    }
+    .local-time {
+      margin-top: 10px;
+      font-size: 14px;
+      color: #555;
+    }
+    @media (max-width: 600px) {
+      body {
+        padding: 20px;
+      }
+      input, button {
+        width: 100%;
+        box-sizing: border-box;
+      }
+      #weatherResult {
+        min-width: unset;
+        width: 100%;
+        padding: 15px;
+      }
+      .forecast {
+        flex-direction: column;
+        align-items: center;
+      }
+      .day-box {
+        width: 80%;
+        margin-bottom: 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <h1>🌦️ Ob-havo ma'lumotlari</h1>
+  <input type="text" id="cityInput" placeholder="Shahar nomini kiriting">
+  <button onclick="getWeather()">Izlash</button>
+  <div id="loader" class="loader" style="display:none;"></div>
+  <div id="weatherResult"></div>
+  <div id="forecastResult" class="forecast"></div>
+
+  <script>
+    const apiKey = 'cabfc173af1b5185961fd6aa1170b5e4'; // ← Bu yerga o'z API kalitingizni yozing
+
+    async function getWeather() {
+      const city = document.getElementById('cityInput').value.trim();
+      const weatherDiv = document.getElementById('weatherResult');
+      const forecastDiv = document.getElementById('forecastResult');
+      const loader = document.getElementById('loader');
+
+      weatherDiv.innerHTML = '';
+      forecastDiv.innerHTML = '';
+      if (!city) {
+        weatherDiv.innerHTML = '<p>Iltimos, shahar nomini kiriting.</p>';
+        return;
+      }
+
+      loader.style.display = 'block';
+
+      try {
+        const weatherUrl = `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${apiKey}&units=metric&lang=uz`;
+        const forecastUrl = `https://api.openweathermap.org/data/2.5/forecast?q=${city}&appid=${apiKey}&units=metric&lang=uz`;
+
+        const [weatherRes, forecastRes] = await Promise.all([
+          fetch(weatherUrl),
+          fetch(forecastUrl)
+        ]);
+
+        const weatherData = await weatherRes.json();
+        const forecastData = await forecastRes.json();
+
+        loader.style.display = 'none';
+
+        if (weatherData.cod !== 200) {
+          weatherDiv.innerHTML = `<p>Shahar topilmadi 😕</p>`;
+          return;
+        }
+
+        const icon = weatherData.weather[0].icon;
+        const condition = weatherData.weather[0].main.toLowerCase();
+        const bgColor = getBackgroundColor(condition);
+        document.body.style.background = bgColor;
+
+        const localTime = new Date().toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit' });
+
+        weatherDiv.innerHTML = `
+          <h2>${weatherData.name}, ${weatherData.sys.country}</h2>
+          <img src="https://openweathermap.org/img/wn/${icon}@2x.png" alt="icon">
+          <p><strong>Harorat:</strong> ${Math.round(weatherData.main.temp)}°C</p>
+          <p><strong>Namlik:</strong> ${weatherData.main.humidity}%</p>
+          <p><strong>Shamol:</strong> ${weatherData.wind.speed} m/s</p>
+          <p><strong>Holat:</strong> ${weatherData.weather[0].description}</p>
+          <div class="local-time">Mahalliy vaqt: ${localTime}</div>
+        `;
+
+        const dailyForecast = forecastData.list.filter((item, index) => index % 8 === 0);
+        dailyForecast.forEach(day => {
+          const date = new Date(day.dt_txt);
+          const dayName = date.toLocaleDateString('uz-UZ', { weekday: 'short' });
+          const icon = day.weather[0].icon;
+          forecastDiv.innerHTML += `
+            <div class="day-box">
+              <strong>${dayName}</strong><br>
+              <img src="https://openweathermap.org/img/wn/${icon}.png" alt="icon"><br>
+              ${Math.round(day.main.temp)}°C
+            </div>
+          `;
+        });
+
+      } catch (error) {
+        loader.style.display = 'none';
+        weatherDiv.innerHTML = `<p>Xatolik yuz berdi: ${error.message}</p>`;
+      }
+    }
+
+    function getBackgroundColor(condition) {
+      switch (condition) {
+        case 'clear': return 'linear-gradient(to right, #fceabb, #f8b500)';
+        case 'clouds': return 'linear-gradient(to right, #d7d2cc, #304352)';
+        case 'rain': return 'linear-gradient(to right, #4e54c8, #8f94fb)';
+        case 'snow': return 'linear-gradient(to right, #e6dada, #274046)';
+        case 'thunderstorm': return 'linear-gradient(to right, #141e30, #243b55)';
+        default: return 'linear-gradient(to right, #83a4d4, #b6fbff)';
+      }
+    }
+
+    // PWA Service Worker
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('service-worker.js')
+        .then(() => console.log('Service Worker ro‘yxatdan o‘tdi'));
+    }
+  </script>
+</body>
+</html>
